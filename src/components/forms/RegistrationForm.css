@@ -1,0 +1,243 @@
+/* Custom background for the body */
+body {
+  background: linear-gradient(90deg, #6366f1 0%, #a21caf 50%, #ec4899 100%);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Card styling */
+.registration-card {
+  background: #fff;
+  border-radius: 1.5rem;
+  box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.2);
+  padding: 2.5rem;
+  max-width: 600px;
+  width: 100%;
+}
+
+/* Gradient text for the heading */
+.gradient-title {
+  background: linear-gradient(90deg, #4f46e5, #ec4899);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-weight: 800;
+}
+
+/* Button hover effect */
+button[type="submit"]:hover {
+  transform: scale(1.05);
+  transition: transform 0.2s;
+}
+
+/* Input focus ring */
+input:focus, select:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px #a21caf;
+}
+
+/* Remove number input arrows for contact number */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+/* Additional styling for form elements */
+.form-container {
+  background: linear-gradient(90deg, #6366f1 0%, #a21caf 50%, #ec4899 100%);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+
+.success-container {
+  background: linear-gradient(90deg, #6366f1 0%, #a21caf 50%, #ec4899 100%);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+
+.form-group {
+  margin-bottom: 1.25rem;
+}
+
+.form-label {
+  display: block;
+  color: #374151;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.form-input {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.75rem;
+  font-size: 1rem;
+}
+
+.form-input:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px #a21caf;
+  border-color: #a21caf;
+}
+
+/* Email validation styles */
+.invalid-input {
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.3) !important;
+}
+
+.error-message {
+  color: #000000;
+  font-size: 0.875rem;
+  margin-top: 0.25rem;
+  display: block;
+}
+
+.grid-cols-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+}
+
+.radio-label, .checkbox-label {
+  display: flex;
+  align-items: center;
+  padding: 0.5rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.75rem;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.radio-label:hover, .checkbox-label:hover {
+  background-color: #f3f4f6;
+}
+
+.radio-input, .checkbox-input {
+  margin-right: 0.5rem;
+}
+
+.team-member-container {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.5rem;
+}
+
+.remove-member-btn {
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  background-color: #ef4444;
+  color: white;
+  border: none;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.remove-member-btn:hover {
+  background-color: #dc2626;
+}
+
+.team-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 1rem;
+  padding: 1rem;
+  background-color: #f9fafb;
+  border-radius: 0.75rem;
+}
+
+.team-size, .total-amount {
+  font-weight: 600;
+  color: #374151;
+}
+
+.team-size-value {
+  color: #4f46e5;
+}
+
+.total-amount-value {
+  color: #059669;
+  font-size: 1.125rem;
+}
+
+.submit-btn {
+  width: 100%;
+  padding: 0.75rem;
+  background: linear-gradient(90deg, #4f46e5, #a21caf, #ec4899);
+  color: white;
+  font-weight: 700;
+  border: none;
+  border-radius: 0.75rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+  font-size: 1rem;
+}
+
+.submit-btn:hover {
+  transform: scale(1.05);
+  transition: transform 0.2s;
+}
+
+.register-another-btn {
+  padding: 0.75rem 1.5rem;
+  background: linear-gradient(90deg, #4f46e5, #a21caf, #ec4899);
+  color: white;
+  font-weight: 700;
+  border: none;
+  border-radius: 0.75rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+}
+
+.register-another-btn:hover {
+  transform: scale(1.05);
+  transition: transform 0.2s;
+}
+
+.success-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
+  color: #059669;
+}
+
+.success-message {
+  color: #6b7280;
+  margin-bottom: 1.5rem;
+}
+
+.form-title {
+  font-size: 1.875rem;
+  font-weight: 800;
+  text-align: center;
+  margin-bottom: 0.5rem;
+}
+
+.form-subtitle {
+  text-align: center;
+  color: #6b7280;
+  margin-bottom: 1.5rem;
+}
+
+.form-spacing {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}

@@ -1,0 +1,74 @@
+export interface Judge {
+  name: string;
+  qualification: string;
+}
+
+export interface Coordinator {
+  name: string;
+  class: string;
+  phone: string;
+}
+
+export interface StudentCoordinator {
+  name: string;
+  phone: string;
+}
+
+export interface User {
+  id: string;
+  username: string;
+  isAdmin: boolean;
+}
+
+export interface Sponsor {
+  id: string;
+  name: string;
+  logo: string;
+  website?: string;
+}
+
+// 👇 Move Event above AppState
+export interface Event {
+  id: string;
+  name: string;
+  type: string;
+  logo?: string;
+  eventLogo?: string;
+  venue: string;
+  description: string;
+  rules?: string;
+  date?: string;
+  time: string;
+  judges: Judge[];
+  coordinators?: Coordinator[];
+  studentCoordinators?: StudentCoordinator[];
+  participants?: number;
+  createdAt?: string;
+}
+
+export interface AppState {
+  events: Event[];
+  user: User | null;
+  feedbackEnabled: boolean;
+  sponsors: Sponsor[];
+}
+
+export interface Registration {
+  id: string;
+  eventId: string;
+  participantName: string;
+  email: string;
+  phone: string;
+  registeredAt: string;
+}
+
+export interface CreateEventData {
+  name: string;
+  type: string;
+  eventLogo: File | null;
+  venue: string;
+  description: string;
+  judges: string[];
+  studentCoordinators: StudentCoordinator[];
+  time: string;
+}
