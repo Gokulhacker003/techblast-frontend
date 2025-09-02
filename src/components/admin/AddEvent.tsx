@@ -10,9 +10,10 @@ const AddEvent: React.FC = () => {
   const [newEvent, setNewEvent] = useState<Partial<Event> & {
     judges: Judge[];
     coordinators: Coordinator[];
+    participationType: 'Solo' | 'Team';
   }>({
     name: '',
-    logo: '', // will store base64 string
+    eventLogo: '', // will store base64 string
     type: '',
     description: '',
     rules: '',
@@ -21,6 +22,7 @@ const AddEvent: React.FC = () => {
     venue: '',
     judges: [],
     coordinators: [],
+    participationType: 'Solo',
   });
   const [logoPreview, setLogoPreview] = useState<string>('');
   const [newJudge, setNewJudge] = useState<Judge>({ name: '', qualification: '' });
@@ -152,7 +154,7 @@ const AddEvent: React.FC = () => {
     const event: Event = {
       id: Date.now().toString(),
       name: newEvent.name || '',
-      logo: newEvent.logo || '',
+      eventLogo: newEvent.eventLogo || '',
       type: newEvent.type || '',
       description: newEvent.description || '',
       rules: newEvent.rules || '',
@@ -161,13 +163,14 @@ const AddEvent: React.FC = () => {
       venue: newEvent.venue || '',
       judges: newEvent.judges || [],
       coordinators: newEvent.coordinators || [],
+      participationType: newEvent.participationType || 'Solo',
       participants: 0,
     };
 
     dispatch({ type: 'ADD_EVENT', payload: event });
     setNewEvent({
       name: '',
-      logo: '',
+      eventLogo: '',
       type: '',
       description: '',
       rules: '',
@@ -176,6 +179,7 @@ const AddEvent: React.FC = () => {
       venue: '',
       judges: [],
       coordinators: [],
+      participationType: 'Solo',
     });
     setErrors({});
     alert('Event added successfully!');
@@ -230,6 +234,31 @@ const AddEvent: React.FC = () => {
                 onChange={(e) => setNewEvent(prev => ({ ...prev, type: e.target.value }))}
                 required
               />
+            </div>
+            <div className="form-group">
+              <label>Participation Type:</label>
+              <div style={{ display: 'flex', gap: '1rem' }}>
+                <label>
+                  <input
+                    type="radio"
+                    name="participationType"
+                    value="Solo"
+                    checked={newEvent.participationType === 'Solo'}
+                    onChange={() => setNewEvent(prev => ({ ...prev, participationType: 'Solo' }))}
+                  />
+                  Solo
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="participationType"
+                    value="Team"
+                    checked={newEvent.participationType === 'Team'}
+                    onChange={() => setNewEvent(prev => ({ ...prev, participationType: 'Team' }))}
+                  />
+                  Team
+                </label>
+              </div>
             </div>
           </div>
 

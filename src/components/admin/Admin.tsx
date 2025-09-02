@@ -8,13 +8,23 @@ const Admin: React.FC = () => {
   const navigate = useNavigate();
   const [loginData, setLoginData] = useState({ username: '', password: '' });
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (loginData.username === 'admin' && loginData.password === 'techblast2025') {
-      dispatch({ type: 'SET_USER', payload: { id: '1', username: 'admin', isAdmin: true } });
-      navigate('/dashboard');
-    } else {
-      alert('Invalid credentials');
+    try {
+      const res = await fetch('http://localhost:9090/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(loginData),
+      });
+      const text = await res.text();
+      if (text === 'Login successful') {
+        dispatch({ type: 'SET_USER', payload: { id: '1', username: loginData.username } });
+        navigate('/dashboard');
+      } else {
+        alert(text);
+      }
+    } catch {
+      alert('Server error');
     }
   };
 
@@ -43,7 +53,7 @@ const Admin: React.FC = () => {
           </div>
           <button type="submit" className="login-btn">Login</button>
         </form>
-        <p className="login-hint">Hint: username: admin, password: techblast2025</p>
+  {/* <p className="login-hint">Hint: username: admin, password: techblast2025</p> */}
       </div>
     </div>
   );

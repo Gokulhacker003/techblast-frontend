@@ -17,7 +17,6 @@ export interface StudentCoordinator {
 export interface User {
   id: string;
   username: string;
-  isAdmin: boolean;
 }
 
 export interface Sponsor {
@@ -32,7 +31,6 @@ export interface Event {
   id: string;
   name: string;
   type: string;
-  logo?: string;
   eventLogo?: string;
   venue: string;
   description: string;
@@ -42,6 +40,7 @@ export interface Event {
   judges: Judge[];
   coordinators?: Coordinator[];
   studentCoordinators?: StudentCoordinator[];
+  participationType: 'Solo' | 'Team';
   participants?: number;
   createdAt?: string;
 }

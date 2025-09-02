@@ -13,7 +13,7 @@ const initialForm = {
   department: '',
   degree: '',
   year: '',
-  events: [] as string[],
+  events: [] as string[]
 };
 
 const yearOptions = ['I Year', 'II Year', 'III Year', 'IV Year'];
@@ -36,9 +36,6 @@ export default function RegistrationForm() {
         'RC Racing',
         'Brain Hack',
       ];
-
-  const teamSize = 1; // Only individual registration
-  const total = teamSize * PRICE_PER_PERSON;
 
   // Email validation helper
   const isValidEmail = (email: string) => {
@@ -63,7 +60,6 @@ export default function RegistrationForm() {
     } else if (name === 'contact_number') {
       // Remove all non-digits
       const digits = value.replace(/\D/g, '');
-      
       // Limit to 10 digits
       if (digits.length <= 10) {
         // Format as "XXXXX XXXXX"
@@ -78,6 +74,8 @@ export default function RegistrationForm() {
       setForm(f => ({ ...f, email: cleanEmail }));
     } else if (name === 'year') {
       setForm(f => ({ ...f, year: value }));
+    } else if (name === 'participation_type') {
+      setForm(f => ({ ...f, participation_type: value as 'Solo' | 'Team' }));
     } else {
       setForm(f => ({ ...f, [name]: value }));
     }
@@ -272,6 +270,8 @@ export default function RegistrationForm() {
             </div>
           </div>
 
+          {/* Participation Type (Solo/Team) */}
+
           {/* Events Selection */}
           <div className="form-group">
             <label className="form-label">Select Events (Max 2) *</label>
@@ -294,8 +294,7 @@ export default function RegistrationForm() {
 
           {/* Team Size and Total */}
           <div className="team-info">
-            <span className="team-size">Registration Type: <span className="team-size-value">Individual</span></span>
-            <span className="total-amount">Total Amount: <span className="total-amount-value">₹{total}</span></span>
+            <span className="total-amount">Total Amount: <span className="total-amount-value">₹{PRICE_PER_PERSON}</span></span>
           </div>
 
           {/* Submit Button */}

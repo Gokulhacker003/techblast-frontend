@@ -21,7 +21,6 @@ import './EventDetail.css';
         id: string;
         name: string;
         type: string;
-        logo?: string;
         eventLogo?: string;
         venue: string;
         description: string;
@@ -98,10 +97,8 @@ import './EventDetail.css';
                         <div className="event-logo-large floating-card animate-pop">
                             <img
                                 src={
-                                    event.logo
-                                        ? event.logo
-                                        : event.eventLogo
-                                            ? event.eventLogo
+                                    event.eventLogo
+                                        ? event.eventLogo
                                             : 'https://via.placeholder.com/200x200?text=No+Logo'
                                 }
                                 alt={event.name}
