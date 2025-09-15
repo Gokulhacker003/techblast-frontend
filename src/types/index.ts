@@ -53,12 +53,20 @@ export interface AppState {
 }
 
 export interface Registration {
-  id: string;
-  eventId: string;
-  participantName: string;
+  id: number;
+  studentName: string;
+  rollNo: string;
+  contactNumber: string;
   email: string;
-  phone: string;
-  registeredAt: string;
+  collegeName: string;
+  department: string;
+  degree: string;
+  year: string;
+  event1?: Event;
+  event2?: Event;
+  totalAmount: number;
+  paymentStatus: string;
+  registrationDate: string;
 }
 
 export interface CreateEventData {

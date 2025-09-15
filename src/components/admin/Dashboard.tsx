@@ -1,30 +1,46 @@
-import React from 'react';
+import React, { useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '@/context/AppContext';
+import { useRegistrations } from '@/hooks/useRegistrations';
+import type { Event } from '@/types';
+import { getImageUrl } from '@/utils/imageUtils';
 import './Admin.css';
 
 const Dashboard: React.FC = () => {
   const { state, dispatch } = useApp();
+  const { registrations, loading: registrationsLoading } = useRegistrations();
+
+  const fetchEventsFromBackend = useCallback(async () => {
+    try {
+      const response = await fetch('http://localhost:9090/api/events');
+      if (response.ok) {
+        const backendEvents: (Omit<Event, 'id'> & { id: number })[] = await response.json();
+        // Convert backend events to frontend format (int ID to string)
+        const events: Event[] = backendEvents.map(event => ({
+          ...event,
+          id: event.id.toString() // Convert int ID to string for frontend compatibility
+        }));
+        dispatch({ type: 'SET_EVENTS', payload: events });
+        console.log('Events loaded from backend:', events);
+      } else {
+        console.error('Failed to fetch events from backend');
+      }
+    } catch (error) {
+      console.error('Error fetching events from backend:', error);
+    }
+  }, [dispatch]);
+
+  // Fetch events from backend on component mount
+  useEffect(() => {
+    fetchEventsFromBackend();
+  }, [fetchEventsFromBackend]);
 
   const toggleFeedback = () => {
     dispatch({ type: 'SET_FEEDBACK_ENABLED', payload: !state.feedbackEnabled });
   };
 
   const getTotalParticipants = () => {
-    return state.events.reduce((total, event) => total + (event.participants || 0), 0);
-  };
-
-  const refreshEventsFromCache = () => {
-    try {
-      const cachedEvents = localStorage.getItem('events');
-      if (cachedEvents) {
-        const events = JSON.parse(cachedEvents);
-        dispatch({ type: 'SET_EVENTS', payload: events });
-        console.log('Events refreshed from cache');
-      }
-    } catch (error) {
-      console.error('Error loading events from cache:', error);
-    }
+    return registrations.length;
   };
 
   const getActiveEvents = () => {
@@ -33,6 +49,30 @@ const Dashboard: React.FC = () => {
       const now = new Date();
       return eventDate >= now;
     }).length;
+  };
+
+  const deleteEvent = async (eventId: string, eventName: string) => {
+    if (window.confirm(`Are you sure you want to delete "${eventName}"? This action cannot be undone.`)) {
+      try {
+        // First try to delete from backend
+        const response = await fetch(`http://localhost:9090/api/events/${eventId}`, {
+          method: 'DELETE',
+        });
+        
+        if (response.ok) {
+          // Remove from context state
+          dispatch({ type: 'DELETE_EVENT', payload: eventId });
+          alert('Event deleted successfully!');
+        } else {
+          throw new Error('Failed to delete from server');
+        }
+      } catch (error) {
+        console.error('Error deleting event:', error);
+        // Fallback: remove from local state anyway
+        dispatch({ type: 'DELETE_EVENT', payload: eventId });
+        alert('Event deleted from local storage (server may be unavailable)');
+      }
+    }
   };
 
   return (
@@ -58,7 +98,7 @@ const Dashboard: React.FC = () => {
             <span className="stat-label">Active Events</span>
           </div>
           <div className="stat-card">
-            <span className="stat-number">{getTotalParticipants()}</span>
+            <span className="stat-number">{registrationsLoading ? '...' : getTotalParticipants()}</span>
             <span className="stat-label">Total Participants</span>
           </div>
           <div className="stat-card">
@@ -97,12 +137,12 @@ const Dashboard: React.FC = () => {
               
               <button 
                 className="btn btn-outline btn-lg"
-                onClick={refreshEventsFromCache}
-                title="Refresh events from cache memory"
+                onClick={fetchEventsFromBackend}
+                title="Refresh events from database"
                 style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--space-2)', height: 'auto', padding: 'var(--space-6)' }}
               >
                 <span style={{ fontSize: '2rem' }}>🔄</span>
-                Refresh Cache
+                Refresh Events
               </button>
             </div>
           </div>
@@ -147,7 +187,7 @@ const Dashboard: React.FC = () => {
                         <div className="flex items-center gap-4">
                           {event.eventLogo && (
                             <img 
-                              src={event.eventLogo} 
+                              src={getImageUrl(event.eventLogo)}
                               alt={event.name}
                               style={{ 
                                 width: '60px', 
@@ -174,7 +214,12 @@ const Dashboard: React.FC = () => {
                             <div style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
                               <p style={{ margin: '0 0 var(--space-1) 0' }}>📅 {event.date} at {event.time}</p>
                               <p style={{ margin: '0 0 var(--space-1) 0' }}>📍 {event.venue}</p>
-                              <p style={{ margin: '0 0 var(--space-1) 0' }}>👥 {event.participants || 0} participants</p>
+                              <p style={{ margin: '0 0 var(--space-1) 0' }}>
+                                👥 {registrations.filter(r =>
+                                  (r.event1 && r.event1.name === event.name) ||
+                                  (r.event2 && r.event2.name === event.name)
+                                ).length} participants
+                              </p>
                               {event.createdAt && (
                                 <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                                   Created: {new Date(event.createdAt).toLocaleString()}
@@ -197,6 +242,13 @@ const Dashboard: React.FC = () => {
                           >
                             📊 Registrations
                           </Link>
+                          <button
+                            onClick={() => deleteEvent(event.id, event.name)}
+                            className="btn btn-danger btn-sm"
+                            title="Delete this event"
+                          >
+                            🗑️ Delete
+                          </button>
                         </div>
                       </div>
                     </div>

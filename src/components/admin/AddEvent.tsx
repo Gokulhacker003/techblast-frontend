@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '@/context/AppContext';
 import type { Event, Judge, Coordinator } from '@/types';
+import { getImageUrl } from '@/utils/imageUtils';
 import './AddEvent.css';
 
 const AddEvent: React.FC = () => {
@@ -13,7 +14,7 @@ const AddEvent: React.FC = () => {
     participationType: 'Solo' | 'Team';
   }>({
     name: '',
-    eventLogo: '', // will store base64 string
+    eventLogo: '', // will store file path
     type: '',
     description: '',
     rules: '',
@@ -25,9 +26,13 @@ const AddEvent: React.FC = () => {
     participationType: 'Solo',
   });
   const [logoPreview, setLogoPreview] = useState<string>('');
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [newJudge, setNewJudge] = useState<Judge>({ name: '', qualification: '' });
   const [newCoordinator, setNewCoordinator] = useState<Coordinator>({ name: '', class: '', phone: '' });
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
+  const [loading, setLoading] = useState(false);
+  // Removed unused 'events' state
+
 
   // ✅ Validation functions
   const validatePhoneNumber = (phone: string): boolean => {
@@ -57,6 +62,34 @@ const AddEvent: React.FC = () => {
 
   const validateTime = (time: string): boolean => {
     return /^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/.test(time);
+  };
+
+  const handleFileUpload = async (file: File): Promise<string | null> => {
+    try {
+      setUploadingLogo(true);
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const response = await fetch('http://localhost:9090/api/files/upload', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const result = await response.json();
+      
+      if (result.success === 'true') {
+        return result.path; // Return the file path
+      } else {
+        alert('File upload failed: ' + result.error);
+        return null;
+      }
+    } catch (error) {
+      console.error('Error uploading file:', error);
+      alert('File upload failed. Please try again.');
+      return null;
+    } finally {
+      setUploadingLogo(false);
+    }
   };
 
   const handleAddJudge = () => {
@@ -119,7 +152,7 @@ const AddEvent: React.FC = () => {
     });
   };
 
-  const handleAddEvent = (e: React.FormEvent) => {
+  const handleAddEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     const newErrors: { [key: string]: string } = {};
 
@@ -151,8 +184,8 @@ const AddEvent: React.FC = () => {
       return;
     }
 
-    const event: Event = {
-      id: Date.now().toString(),
+    // Map frontend data to backend structure
+    const backendEvent = {
       name: newEvent.name || '',
       eventLogo: newEvent.eventLogo || '',
       type: newEvent.type || '',
@@ -161,30 +194,61 @@ const AddEvent: React.FC = () => {
       date: newEvent.date || '',
       time: newEvent.time || '',
       venue: newEvent.venue || '',
-      judges: newEvent.judges || [],
-      coordinators: newEvent.coordinators || [],
       participationType: newEvent.participationType || 'Solo',
       participants: 0,
+      judges: newEvent.judges.map(judge => ({
+        name: judge.name,
+        qualification: judge.qualification
+      })),
+      coordinators: newEvent.coordinators.map(coord => ({
+        name: coord.name,
+        className: coord.class, // Map 'class' to 'className' for backend
+        phone: coord.phone
+      }))
     };
 
-    dispatch({ type: 'ADD_EVENT', payload: event });
-    setNewEvent({
-      name: '',
-      eventLogo: '',
-      type: '',
-      description: '',
-      rules: '',
-      date: '',
-      time: '',
-      venue: '',
-      judges: [],
-      coordinators: [],
-      participationType: 'Solo',
-    });
-    setErrors({});
-    alert('Event added successfully!');
+    try {
+      setLoading(true);
+      const response = await fetch('http://localhost:9090/api/events', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(backendEvent), // Use backendEvent with className mapping
+      });
+      if (!response.ok) throw new Error('Failed to add event');
+      
+      // Get the saved event from backend response (which will have the auto-generated ID)
+      const savedEvent = await response.json();
+      
+      // Create event object for local state with the backend-generated ID
+      const event: Event = {
+        id: savedEvent.id.toString(), // Convert backend int ID to string for frontend
+        name: newEvent.name || '',
+        eventLogo: newEvent.eventLogo || '',
+        type: newEvent.type || '',
+        description: newEvent.description || '',
+        rules: newEvent.rules || '',
+        date: newEvent.date || '',
+        time: newEvent.time || '',
+        venue: newEvent.venue || '',
+        judges: newEvent.judges || [],
+        coordinators: newEvent.coordinators || [],
+        participationType: newEvent.participationType || 'Solo',
+        participants: 0,
+      };
+      
+      dispatch({ type: 'ADD_EVENT', payload: event });
+      alert('Event added successfully!');
+      navigate('/dashboard');
+    } catch (error) {
+      console.error('Error adding event:', error);
+      alert('Something went wrong. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
+  
+  // Removed useEffect fetching events as 'events' state is unused
   return (
     <div className="add-event-container">
       <div className="back-button-container">
@@ -200,6 +264,9 @@ const AddEvent: React.FC = () => {
       <div className="add-event-form">
         <h3>Add New Event</h3>
         <form onSubmit={handleAddEvent}>
+          {loading && (
+            <p style={{ color: 'blue', marginBottom: '1rem' }}>Fetching existing events...</p>
+          )}
           <div className="form-row">
             <div className="form-group">
               <label>Event Name:</label>
@@ -349,22 +416,38 @@ const AddEvent: React.FC = () => {
               onChange={async (e) => {
                 const file = e.target.files && e.target.files[0];
                 if (file) {
+                  // Show preview immediately
                   const reader = new FileReader();
                   reader.onloadend = () => {
-                    const base64 = reader.result as string;
-                    setNewEvent(prev => ({ ...prev, logo: base64 }));
-                    setLogoPreview(base64);
+                    setLogoPreview(reader.result as string);
                   };
                   reader.readAsDataURL(file);
+                  
+                  // Upload file and get path
+                  const filePath = await handleFileUpload(file);
+                  if (filePath) {
+                    setNewEvent(prev => ({ ...prev, eventLogo: filePath }));
+                  } else {
+                    // Clear preview if upload failed
+                    setLogoPreview('');
+                    setNewEvent(prev => ({ ...prev, eventLogo: '' }));
+                  }
                 } else {
-                  setNewEvent(prev => ({ ...prev, logo: '' }));
+                  setNewEvent(prev => ({ ...prev, eventLogo: '' }));
                   setLogoPreview('');
                 }
               }}
+              disabled={uploadingLogo}
             />
+            {uploadingLogo && <p style={{ color: 'blue', marginTop: '5px' }}>Uploading image...</p>}
             {logoPreview && (
               <div style={{ marginTop: 10 }}>
                 <img src={logoPreview} alt="Logo Preview" style={{ maxWidth: 120, maxHeight: 120, borderRadius: 8, border: '1px solid #eee' }} />
+              </div>
+            )}
+            {!logoPreview && newEvent.eventLogo && (
+              <div style={{ marginTop: 10 }}>
+                <img src={getImageUrl(newEvent.eventLogo)} alt="Event Logo" style={{ maxWidth: 120, maxHeight: 120, borderRadius: 8, border: '1px solid #eee' }} />
               </div>
             )}
           </div>
@@ -514,11 +597,13 @@ const AddEvent: React.FC = () => {
             </div>
           </div>
 
-          <button type="submit" className="submit-btn">Add Event</button>
+          <button type="submit" className="submit-btn" disabled={loading}>
+            {loading ? 'Loading...' : 'Add Event'}
+          </button>
         </form>
       </div>
     </div>
   );
 };
 
-  export default AddEvent;
+export default AddEvent;

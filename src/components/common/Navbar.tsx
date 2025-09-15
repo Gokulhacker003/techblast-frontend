@@ -19,7 +19,7 @@ const Navbar = () => {
                       location.pathname === '/admin';
 
   return (
-    <nav className="navbar">
+    <nav >
       <div className="navbar-content">
         <Link to="/" className="navbar-brand">
           <span className="brand-icon">🚀</span>

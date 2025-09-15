@@ -1,37 +1,68 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import './Feedback.css';
 
 const Feedback: React.FC = () => {
   const { state } = useApp();
-  const [feedbackData, setFeedbackData] = useState({
-    name: '',
-    email: '',
-    event: '',
-    rating: 5,
-    category: 'general',
-    message: ''
-  });
+  const [feedbackData, setFeedbackData] = useState<{
+      studentId: string;
+      name: string;
+      email: string;
+      event: string;
+      rating: number;
+      category: string;
+      message?: string; // Made optional
+    }>({
+      studentId: '',
+      name: '',
+      email: '',
+      event: '',
+      rating: 5,
+      category: 'general',
+      message: ''
+    });
   const [submitted, setSubmitted] = useState(false);
 
+  useEffect(() => {
+    // Fetch feedback data from the server
+    fetch('http://localhost:9090/feedback')
+      .then(response => response.json())
+      .then(data => {
+        // Use feedback data in your component
+        console.log(data);
+      });
+  }, []);
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    // In a real app, this would send data to a server
-    console.log('Feedback submitted:', feedbackData);
-    setSubmitted(true);
-    
-    // Reset form after 3 seconds
-    setTimeout(() => {
-      setSubmitted(false);
-      setFeedbackData({
-        name: '',
-        email: '',
-        event: '',
-        rating: 5,
-        category: 'general',
-        message: ''
+    // Map 'message' to 'comments' for backend
+    const payload = {
+      ...feedbackData,
+      comments: feedbackData.message
+    };
+    delete payload.message;
+
+    fetch('http://localhost:9090/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+      .then(response => response.json())
+      .then(data => {
+        console.log('Feedback submitted:', data);
+        setSubmitted(true);
+        setTimeout(() => {
+          setSubmitted(false);
+          setFeedbackData({
+            studentId: '',
+            name: '',
+            email: '',
+            event: '',
+            rating: 5,
+            category: '',
+            message: ''
+          });
+        }, 3000);
       });
-    }, 3000);
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {

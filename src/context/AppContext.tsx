@@ -10,6 +10,7 @@ type AppAction =
   | { type: 'SET_USER'; payload: User | null }
   | { type: 'SET_FEEDBACK_ENABLED'; payload: boolean }
   | { type: 'ADD_EVENT'; payload: Event }
+  | { type: 'DELETE_EVENT'; payload: string }
   | { type: 'SET_EVENTS'; payload: Event[] }
   | { type: 'SET_SPONSORS'; payload: Sponsor[] };
 
@@ -50,6 +51,9 @@ const appReducer = (state: AppState, action: AppAction): AppState => {
       break;
     case 'ADD_EVENT':
       nextState = { ...state, events: [...state.events, action.payload] };
+      break;
+    case 'DELETE_EVENT':
+      nextState = { ...state, events: state.events.filter(event => event.id !== action.payload) };
       break;
     case 'SET_EVENTS':
       nextState = { ...state, events: action.payload };

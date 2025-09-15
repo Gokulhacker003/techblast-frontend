@@ -1,136 +1,115 @@
 import React, { useState, useEffect } from 'react';
 import type { Event, Registration } from '@/types';
+import { getImageUrl } from '@/utils/imageUtils';
+import { registrationService } from '@/services/registrationService';
 import './ViewRegistrations.css';
 
 const ViewRegistrations: React.FC = () => {
+  // Export registrations for selected event as CSV
+  const handleExportEventRegistrations = () => {
+    if (!selectedEvent) return;
+    // Backend endpoint: /api/registrations/export/event/{eventId}
+    const url = `http://localhost:9090/api/registrations/export/event/${selectedEvent.id}`;
+    window.open(url, '_blank');
+  }
   const [events, setEvents] = useState<Event[]>([]);
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [selectedEventId, setSelectedEventId] = useState<string>('');
+  const [loading, setLoading] = useState<boolean>(false);
+  const [registrationsLoading, setRegistrationsLoading] = useState<boolean>(false);
 
-  // Load events from localStorage
-  const loadEventsFromCache = (): Event[] => {
+  // Load events from backend
+  const loadEventsFromBackend = async (): Promise<Event[]> => {
     try {
-      const cachedEvents = localStorage.getItem('events');
-      if (cachedEvents) {
-        return JSON.parse(cachedEvents);
+      setLoading(true);
+      const response = await fetch('http://localhost:9090/api/events');
+      if (response.ok) {
+        const backendEvents: (Omit<Event, 'id'> & { id: number })[] = await response.json();
+        // Convert backend events to frontend format (int ID to string)
+        const events: Event[] = backendEvents.map(event => ({
+          ...event,
+          id: event.id.toString() // Convert int ID to string for frontend compatibility
+        }));
+        return events;
+      } else {
+        console.error('Failed to fetch events from backend');
+        return [];
       }
-      
-      // Return default mock data if no cached events
-      return [
-        {
-          id: '1',
-          name: 'Tech Conference 2024',
-          type: 'Solo',
-          eventLogo: 'https://via.placeholder.com/150x150/667eea/ffffff?text=TC2024',
-          venue: 'Convention Center, Main Hall',
-          description: 'Annual technology conference featuring latest innovations in software development, AI, and emerging technologies.',
-          judges: [
-            { name: 'Dr. Sarah Johnson', qualification: 'CTO, TechCorp' },
-            { name: 'Prof. David Wilson', qualification: 'AI Research Lead' }
-          ],
-          studentCoordinators: [
-            { name: 'Alex Smith - CS Department', phone: '+1234567890' },
-            { name: 'Maria Garcia - IT Club President', phone: '+1234567891' }
-          ],
-          time: '09:00',
-          createdAt: '2024-11-01T10:00:00Z'
-        },
-        {
-          id: '2',
-          name: 'React Best Practices Workshop',
-          type: 'Team',
-          eventLogo: 'https://via.placeholder.com/150x150/764ba2/ffffff?text=REACT',
-          venue: 'Training Room A, Building 2',
-          description: 'Hands-on workshop covering React development best practices, hooks, performance optimization, and modern patterns.',
-          judges: [
-            { name: 'Prof. Michael Chen', qualification: 'Senior React Developer' }
-          ],
-          studentCoordinators: [
-            { name: 'Emma Davis - IT Department', phone: '+1234567892' },
-            { name: 'John Doe - Web Dev Club', phone: '+1234567893' }
-          ],
-          time: '14:00',
-          createdAt: '2024-11-05T15:30:00Z'
-        }
-      ];
     } catch (error) {
-      console.error('Error loading events from cache:', error);
+      console.error('Error fetching events from backend:', error);
       return [];
+    } finally {
+      setLoading(false);
     }
   };
 
-  const mockRegistrations: Registration[] = [
-    {
-      id: '1',
-      eventId: '1',
-      participantName: 'John Doe',
-      email: 'john@example.com',
-      phone: '+1234567890',
-      registeredAt: '2024-11-10T09:15:00Z'
-    },
-    {
-      id: '2',
-      eventId: '1',
-      participantName: 'Jane Smith',
-      email: 'jane@example.com',
-      phone: '+1234567891',
-      registeredAt: '2024-11-11T14:20:00Z'
-    },
-    {
-      id: '3',
-      eventId: '2',
-      participantName: 'Bob Johnson',
-      email: 'bob@example.com',
-      phone: '+1234567892',
-      registeredAt: '2024-11-12T11:45:00Z'
+  // Load registrations from backend for a specific event
+  const loadRegistrationsForEvent = async (eventName: string): Promise<Registration[]> => {
+    try {
+      setRegistrationsLoading(true);
+      const response = await registrationService.getRegistrationsByEventName(eventName);
+      console.log('Fetched registrations:', response.data);
+      if (response.success && response.data) {
+        const eventRegistrations = response.data.map((reg: Registration) => ({
+          ...reg,
+          studentName: reg.studentName,
+          rollNo: reg.rollNo,
+          contactNumber: reg.contactNumber,
+          collegeName: reg.collegeName,
+          degree: reg.degree,
+          department: reg.department,
+          year: reg.year,
+          email: reg.email,
+          totalAmount: reg.totalAmount,
+          paymentStatus: reg.paymentStatus,
+          registrationDate: reg.registrationDate,
+          // Map other fields as needed
+        }));
+        setRegistrations(eventRegistrations);
+        return eventRegistrations;
+      } else {
+        console.error('Failed to fetch registrations:', response.message);
+        return [];
+      }
+    } catch (error) {
+      console.error('Error fetching registrations:', error);
+      return [];
+    } finally {
+      setRegistrationsLoading(false);
     }
-  ];
+  };
 
   useEffect(() => {
-    // Load events from cache
-    const cachedEvents = loadEventsFromCache();
-    setEvents(cachedEvents);
+    // Load events from backend on component mount
+    const fetchEvents = async () => {
+      const backendEvents = await loadEventsFromBackend();
+      setEvents(backendEvents);
+    };
+    
+    fetchEvents();
   }, []);
 
-  // Function to refresh events (useful for real-time updates)
-  const refreshEvents = () => {
-    const cachedEvents = loadEventsFromCache();
-    setEvents(cachedEvents);
+  // Function to refresh events from backend
+  const refreshEvents = async () => {
+    const backendEvents = await loadEventsFromBackend();
+    setEvents(backendEvents);
   };
 
-  // Function to delete an event
-  const deleteEvent = (eventId: string) => {
-    if (window.confirm('Are you sure you want to delete this event? This action cannot be undone.')) {
-      try {
-        const cachedEvents = loadEventsFromCache();
-        const updatedEvents = cachedEvents.filter(event => event.id !== eventId);
-        localStorage.setItem('events', JSON.stringify(updatedEvents));
-        
-        // Update local state
-        setEvents(updatedEvents);
-        
-        // Clear selected event if it was deleted
-        if (selectedEventId === eventId) {
-          setSelectedEventId('');
-          setRegistrations([]);
-        }
-        
-        console.log('Event deleted successfully');
-      } catch (error) {
-        console.error('Error deleting event:', error);
-      }
-    }
-  };
-
-  const handleEventSelect = (eventId: string) => {
+  const handleEventSelect = async (eventId: string) => {
     setSelectedEventId(eventId);
     
-    try {
-      // Filter registrations for selected event
-      const eventRegistrations = mockRegistrations.filter(reg => reg.eventId === eventId);
-      setRegistrations(eventRegistrations);
-    } catch (error) {
-      console.error('Failed to fetch registrations:', error);
+    
+    if (eventId) {
+      // Find the selected event and use its name to load registrations
+      const selectedEvent = events.find(event => event.id === eventId);
+      if (selectedEvent) {
+        const eventRegistrations = await loadRegistrationsForEvent(selectedEvent.name);
+        setRegistrations(eventRegistrations);
+      } else {
+        setRegistrations([]);
+      }
+    } else {
+      setRegistrations([]);
     }
   };
 
@@ -141,7 +120,10 @@ const ViewRegistrations: React.FC = () => {
       <div className="view-registrations-header glass-card animate-fade-in">
         <h2>👥 View Event Registrations</h2>
         <p className="view-registrations-description">
-          Select an event to view all registered participants and their details.
+          {loading 
+            ? "Loading events from database..." 
+            : "Select an event to view all registered participants and their details."
+          }
         </p>
       </div>
 
@@ -153,8 +135,11 @@ const ViewRegistrations: React.FC = () => {
               id="eventSelect"
               value={selectedEventId}
               onChange={(e) => handleEventSelect(e.target.value)}
+              disabled={loading}
             >
-              <option value="">-- Select an Event --</option>
+              <option value="">
+                {loading ? "Loading events..." : "-- Select an Event --"}
+              </option>
               {events.map(event => (
                 <option key={event.id} value={event.id}>
                   {event.name} ({event.type}) - {event.time}
@@ -167,23 +152,37 @@ const ViewRegistrations: React.FC = () => {
                 onClick={refreshEvents}
                 className="refresh-button animate-pop"
                 title="Refresh events list"
+                disabled={loading}
               >
-                🔄 Refresh
+                {loading ? "🔄 Loading..." : "🔄 Refresh"}
               </button>
-              {selectedEventId && (
-                <button
-                  type="button"
-                  onClick={() => deleteEvent(selectedEventId)}
-                  className="delete-button animate-pop"
-                  title="Delete selected event"
-                >
-                  🗑️ Delete Event
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={handleExportEventRegistrations}
+                className="export-button animate-pop"
+                title="Export registrations for selected event"
+                disabled={loading || !selectedEvent}
+              >
+                📤 Export Event Registrations
+              </button>
             </div>
           </div>
         </div>
       </div>
+
+      {loading && (
+        <div className="glass-card animate-fade-in" style={{ textAlign: 'center', padding: '2rem' }}>
+          <div style={{ fontSize: '2rem', marginBottom: '1rem' }}>🔄</div>
+          <p>Loading events from backend...</p>
+        </div>
+      )}
+
+      {!loading && events.length === 0 && (
+        <div className="glass-card animate-fade-in" style={{ textAlign: 'center', padding: '2rem' }}>
+          <div style={{ fontSize: '2rem', marginBottom: '1rem' }}>📅</div>
+          <p>No events found. Create some events first!</p>
+        </div>
+      )}
 
       {selectedEvent && (
         <div className="event-details-container glass-card animate-fade-in">
@@ -191,15 +190,14 @@ const ViewRegistrations: React.FC = () => {
           <div className="event-header">
             <div className="event-logo">
               <img
-                src={
-                  selectedEvent.logo
-                    ? selectedEvent.logo
-                    : selectedEvent.eventLogo
-                      ? selectedEvent.eventLogo
-                      : 'https://via.placeholder.com/120x120?text=No+Logo'
-                }
+                src={getImageUrl(selectedEvent.eventLogo)}
                 alt={selectedEvent.name}
                 style={{ maxWidth: 120, maxHeight: 120, borderRadius: 8, border: '1px solid #eee' }}
+                onError={(e) => {
+                  // Fallback to placeholder if image fails to load
+                  const target = e.target as HTMLImageElement;
+                  target.src = 'https://via.placeholder.com/120x120?text=No+Logo';
+                }}
               />
             </div>
             <div className="event-title">
@@ -238,7 +236,12 @@ const ViewRegistrations: React.FC = () => {
       {selectedEventId && (
         <div className="table-container glass-card animate-fade-in">
           <h3>👥 Registrations ({registrations.length})</h3>
-          {registrations.length === 0 ? (
+          {registrationsLoading ? (
+            <div style={{ textAlign: 'center', padding: '2rem' }}>
+              <div style={{ fontSize: '2rem', marginBottom: '1rem' }}>🔄</div>
+              <p>Loading registrations...</p>
+            </div>
+          ) : registrations.length === 0 ? (
             <p className="no-registrations">
               No registrations found for this event.
             </p>
@@ -246,19 +249,39 @@ const ViewRegistrations: React.FC = () => {
             <table className="table">
               <thead>
                 <tr>
-                  <th>Name</th>
+                  <th>Student Name</th>
+                  <th>Roll No</th>
                   <th>Email</th>
-                  <th>Phone</th>
+                  <th>Contact</th>
+                  <th>College</th>
+                  <th>Department</th>
+                  <th>Year</th>
+                  <th>Events</th>
+                  <th>Amount</th>
+                  <th>Payment Status</th>
                   <th>Registration Date</th>
                 </tr>
               </thead>
               <tbody>
                 {registrations.map(registration => (
                   <tr key={registration.id}>
-                    <td>{registration.participantName}</td>
+                    <td>{registration.studentName}</td>
+                    <td>{registration.rollNo}</td>
+                    <td>{registration.contactNumber}</td>
                     <td>{registration.email}</td>
-                    <td>{registration.phone}</td>
-                    <td>{new Date(registration.registeredAt).toLocaleString()}</td>
+                    <td>{registration.collegeName}</td>
+                    <td>{registration.department}</td>
+                    <td>{registration.year}</td>
+                    <td>
+                      { [registration.event1?.name, registration.event2?.name].filter(Boolean).join(', ') }
+                    </td>
+                    <td>₹{registration.totalAmount}</td>
+                    <td>
+                      <span className={`payment-status ${registration.paymentStatus.toLowerCase()}`}>
+                        {registration.paymentStatus}
+                      </span>
+                    </td>
+                    <td>{new Date(registration.registrationDate).toLocaleString()}</td>
                   </tr>
                 ))}
               </tbody>
@@ -345,3 +368,5 @@ const ViewRegistrations: React.FC = () => {
 };
 
 export default ViewRegistrations;
+
+// Debugging registrations inside the component

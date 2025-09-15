@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { getImageUrl } from '@/utils/imageUtils';
 import './EventDetail.css';
 
     interface StudentCoordinator {
@@ -96,11 +97,7 @@ import './EventDetail.css';
                         <button onClick={onBack} className="back-btn animate-pop">← Back to Events</button>
                         <div className="event-logo-large floating-card animate-pop">
                             <img
-                                src={
-                                    event.eventLogo
-                                        ? event.eventLogo
-                                            : 'https://via.placeholder.com/200x200?text=No+Logo'
-                                }
+                                src={getImageUrl(event.eventLogo)}
                                 alt={event.name}
                                 style={{ maxWidth: 200, maxHeight: 200, borderRadius: 12, border: '1px solid #eee' }}
                                 onError={(e) => {

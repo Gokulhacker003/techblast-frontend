@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
+import { registrationService } from '@/services/registrationService';
 import './RegistrationForm.css';
 
 const PRICE_PER_PERSON = 200;
@@ -118,19 +119,48 @@ export default function RegistrationForm() {
     return true;
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!validate()) return;
-    setSuccess(true);
-    alert("Registration successful! (No backend connection)");
+
+    try {
+      // Prepare form data for backend
+      const selectedEvents = form.events;
+      const registrationPayload = {
+        registration: {
+          student_name: form.student_name,
+          roll_no: form.roll_no,
+          contact_number: form.contact_number,
+          email: form.email,
+          college_name: form.college_name,
+          department: form.department,
+          degree: form.degree,
+          year: form.year
+        },
+        selectedEventNames: selectedEvents // array of strings
+      };
+      console.log('Payload:', registrationPayload);
+      // Submit to backend
+      const response = await registrationService.createRegistration(registrationPayload);
+
+      if (response.success) {
+        setSuccess(true);
+        setForm(initialForm);
+      } else {
+        alert(`Registration failed: ${response.message}`);
+      }
+    } catch (error) {
+      console.error('Registration error:', error);
+      alert('Registration failed. Please try again.');
+    }
   }
 
   if (success) {
     return (
       <div className="success-container">
         <div className="registration-card" style={{ textAlign: 'center', maxWidth: '500px' }}>
-          <h2 className="success-title">Registration successful! (No backend connection)</h2>
-          <p className="success-message">Thank you for registering! We'll contact you soon with more details.</p>
+          <h2 className="success-title">🎉 Registration Successful!</h2>
+          <p className="success-message">Thank you for registering! Your registration has been saved to our database. We'll contact you soon with payment details and further instructions.</p>
           <button 
             onClick={() => setSuccess(false)}
             className="register-another-btn"
@@ -295,6 +325,11 @@ export default function RegistrationForm() {
           {/* Team Size and Total */}
           <div className="team-info">
             <span className="total-amount">Total Amount: <span className="total-amount-value">₹{PRICE_PER_PERSON}</span></span>
+            {form.events.length > 0 && (
+              <div style={{ fontSize: '0.9em', color: '#666', marginTop: '4px' }}>
+                {form.events.length} event{form.events.length > 1 ? 's' : ''} × ₹{PRICE_PER_PERSON} each
+              </div>
+            )}
           </div>
 
           {/* Submit Button */}

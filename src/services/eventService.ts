@@ -1,20 +1,22 @@
-// Event Service - Mock API endpoints using localStorage
-// This will be replaced with actual backend API calls later
+// Event Service - Backend API endpoints
+// Connects to Spring Boot backend at http://localhost:9090
 
 export interface Event {
-  mode: string;
-  duration: string;
-  date: any;
+  mode?: string;
+  duration?: string;
+  date?: Date | string;
   id: string;
   name: string;
   type: string;
-  eventLogo: string;
-  venue: string;
-  description: string;
-  judges: string[];
-  studentCoordinators: { name: string; phone: string }[];
-  time: string;
-  createdAt: string;
+  eventLogo?: string;
+  venue?: string;
+  description?: string;
+  judges?: { name: string; qualification: string }[];
+  coordinators?: { name: string; class: string; phone: string }[];
+  studentCoordinators?: { name: string; phone: string }[];
+  time?: string;
+  createdAt?: string;
+  participants?: number; // Added participants field
 }
 
 export interface CreateEventData {
@@ -36,217 +38,241 @@ export interface ApiResponse<T> {
 }
 
 class EventService {
-  private readonly STORAGE_KEY = 'events';
+  private readonly BASE_URL = 'http://localhost:9090/api';
 
-  // Simulate API delay
-  private delay(ms: number = 500): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-  }
-
-  // Convert File to base64 string
-  private fileToBase64(file: File): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-  }
+  // --- API Methods ---
 
   // GET /api/events - Get all events
   async getAllEvents(): Promise<ApiResponse<Event[]>> {
     try {
-      await this.delay();
-      
-      const events = JSON.parse(localStorage.getItem(this.STORAGE_KEY) || '[]');
-      
-      return {
-        success: true,
-        data: events,
-        message: 'Events retrieved successfully'
-      };
-    } catch (error) {
+      const response = await fetch(`${this.BASE_URL}/events`);
+      if (response.ok) {
+        const backendEvents: (Omit<Event, 'id'> & { id: number })[] = await response.json();
+
+        const events: Event[] = backendEvents.map(event => ({
+          ...event,
+          id: event.id.toString()
+        }));
+
+        // --- New Code: Fetch judges, coordinators, and participant count for each event ---
+        for (const event of events) {
+          const judgesResponse = await fetch(`${this.BASE_URL}/events/${event.id}/judges`);
+          const coordinatorsResponse = await fetch(`${this.BASE_URL}/events/${event.id}/coordinators`);
+          const participantCountResponse = await fetch(`${this.BASE_URL}/events/${event.id}/participants/count`);
+
+          if (judgesResponse.ok) {
+            const judges = await judgesResponse.json();
+            event.judges = judges;
+          }
+
+          if (coordinatorsResponse.ok) {
+            const coordinators = await coordinatorsResponse.json();
+            event.coordinators = coordinators;
+          }
+
+          if (participantCountResponse.ok) {
+            const participantCount = await participantCountResponse.json();
+            event.participants = participantCount;
+          }
+        }
+        // --- End of New Code ---
+
+        return { success: true, data: events, message: 'Events retrieved successfully from backend' };
+      } else {
+        return {
+          success: false,
+          message: `Failed to fetch events: ${response.statusText}`,
+          error: `HTTP ${response.status}`
+        };
+      }
+    } catch (error: unknown) {
       return {
         success: false,
-        message: 'Failed to retrieve events',
-        error: error instanceof Error ? error.message : 'Unknown error'
+        message: 'Failed to connect to backend',
+        error: error instanceof Error ? error.message : 'Network error'
       };
     }
   }
 
-  // GET /api/events/:id - Get event by ID
+  // GET /api/events/:id
   async getEventById(id: string): Promise<ApiResponse<Event>> {
     try {
-      await this.delay();
+      const response = await fetch(`${this.BASE_URL}/events/${id}`);
       
-      const events: Event[] = JSON.parse(localStorage.getItem(this.STORAGE_KEY) || '[]');
-      const event = events.find(e => e.id === id);
-      
-      if (!event) {
+      if (response.ok) {
+        const backendEvent: (Omit<Event, 'id'> & { id: number }) = await response.json();
+        
+        const event: Event = {
+          ...backendEvent,
+          id: backendEvent.id.toString()
+        };
+
+        // Fetch judges and coordinators for the event
+        const judgesResponse = await fetch(`${this.BASE_URL}/events/${id}/judges`);
+        const coordinatorsResponse = await fetch(`${this.BASE_URL}/events/${id}/coordinators`);
+        const participantCountResponse = await fetch(`${this.BASE_URL}/events/${id}/participants/count`);
+
+        if (judgesResponse.ok) {
+          const judges = await judgesResponse.json();
+          event.judges = judges;
+        }
+
+        if (coordinatorsResponse.ok) {
+          const coordinators = await coordinatorsResponse.json();
+          event.coordinators = coordinators;
+        }
+
+        if (participantCountResponse.ok) {
+          const participantCount = await participantCountResponse.json();
+          event.participants = participantCount;
+        }
+        
+        return { success: true, data: event, message: 'Event retrieved successfully' };
+      } else if (response.status === 404) {
+        return { success: false, message: 'Event not found' };
+      } else {
         return {
           success: false,
-          message: 'Event not found'
+          message: `Failed to fetch event: ${response.statusText}`,
+          error: `HTTP ${response.status}`
         };
       }
-      
-      return {
-        success: true,
-        data: event,
-        message: 'Event retrieved successfully'
-      };
     } catch (error) {
       return {
         success: false,
         message: 'Failed to retrieve event',
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : 'Network error'
       };
     }
   }
 
-  // POST /api/events - Create new event
+  // POST /api/events
   async createEvent(eventData: CreateEventData): Promise<ApiResponse<Event>> {
     try {
-      await this.delay();
+      // First upload the file if provided
+      let eventLogoPath = '';
       
-      // Convert file to base64 if provided
-      let eventLogo = 'https://via.placeholder.com/150x150/2d63a4/ffffff?text=EVENT';
       if (eventData.eventLogo) {
-        eventLogo = await this.fileToBase64(eventData.eventLogo);
+        const formData = new FormData();
+        formData.append('file', eventData.eventLogo);
+        
+        const uploadResponse = await fetch(`${this.BASE_URL}/files/upload`, {
+          method: 'POST',
+          body: formData
+        });
+        
+        if (uploadResponse.ok) {
+          const uploadResult = await uploadResponse.json();
+          if (uploadResult.success) {
+            eventLogoPath = uploadResult.path;
+          }
+        }
       }
       
-      const newEvent: Event = {
-        id: Date.now().toString(),
+      // Create the event data for backend
+      const backendEventData = {
         name: eventData.name,
         type: eventData.type,
-        eventLogo,
+        eventLogo: eventLogoPath,
         venue: eventData.venue,
         description: eventData.description,
-        judges: eventData.judges,
-        studentCoordinators: eventData.studentCoordinators,
         time: eventData.time,
-        createdAt: new Date().toISOString()
+        judges: eventData.judges.map(judge => ({
+          name: judge,
+          qualification: 'TBD'
+        })),
+        coordinators: eventData.studentCoordinators.map(coord => ({
+          name: coord.name,
+          class: 'TBD',
+          phone: coord.phone
+        }))
       };
       
-      // Get existing events
-      const existingEvents: Event[] = JSON.parse(localStorage.getItem(this.STORAGE_KEY) || '[]');
+      const response = await fetch(`${this.BASE_URL}/events`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(backendEventData)
+      });
       
-      // Add new event
-      const updatedEvents = [...existingEvents, newEvent];
-      
-      // Save to localStorage
-      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(updatedEvents));
-      
-      return {
-        success: true,
-        data: newEvent,
-        message: 'Event created successfully'
-      };
-    } catch (error) {
+      if (response.ok) {
+        const backendEvent: (Omit<Event, 'id'> & { id: number }) = await response.json();
+        
+        const event: Event = {
+          ...backendEvent,
+          id: backendEvent.id.toString()
+        };
+        
+        return { success: true, data: event, message: 'Event created successfully' };
+      } else {
+        return {
+          success: false,
+          message: `Failed to create event: ${response.statusText}`,
+          error: `HTTP ${response.status}`
+        };
+      }
+    } catch (error: unknown) {
       return {
         success: false,
         message: 'Failed to create event',
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : 'Network error'
       };
     }
   }
 
-  // PUT /api/events/:id - Update event
-  async updateEvent(id: string, eventData: Partial<CreateEventData>): Promise<ApiResponse<Event>> {
-    try {
-      await this.delay();
-      
-      const events: Event[] = JSON.parse(localStorage.getItem(this.STORAGE_KEY) || '[]');
-      const eventIndex = events.findIndex(e => e.id === id);
-      
-      if (eventIndex === -1) {
-        return {
-          success: false,
-          message: 'Event not found'
-        };
-      }
-      
-      // Handle file upload if provided
-      let eventLogo = events[eventIndex].eventLogo;
-      if (eventData.eventLogo) {
-        eventLogo = await this.fileToBase64(eventData.eventLogo);
-      }
-      
-      // Update event
-      const updatedEvent: Event = {
-        ...events[eventIndex],
-        ...eventData,
-        eventLogo,
-        id // Ensure ID doesn't change
-      };
-      
-      events[eventIndex] = updatedEvent;
-      
-      // Save to localStorage
-      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(events));
-      
-      return {
-        success: true,
-        data: updatedEvent,
-        message: 'Event updated successfully'
-      };
-    } catch (error) {
-      return {
-        success: false,
-        message: 'Failed to update event',
-        error: error instanceof Error ? error.message : 'Unknown error'
-      };
-    }
+  // PUT /api/events/:id - Update event (placeholder - not implemented in backend yet)
+  async updateEvent(): Promise<ApiResponse<Event>> {
+    return {
+      success: false,
+      message: 'Update functionality not implemented in backend yet'
+    };
   }
 
-  // DELETE /api/events/:id - Delete event
+  // DELETE /api/events/:id
   async deleteEvent(id: string): Promise<ApiResponse<null>> {
     try {
-      await this.delay();
+      const response = await fetch(`${this.BASE_URL}/events/${id}`, {
+        method: 'DELETE'
+      });
       
-      const events: Event[] = JSON.parse(localStorage.getItem(this.STORAGE_KEY) || '[]');
-      const eventExists = events.some(e => e.id === id);
-      
-      if (!eventExists) {
+      if (response.ok) {
+        return { success: true, data: null, message: 'Event deleted successfully' };
+      } else if (response.status === 404) {
+        return { success: false, message: 'Event not found' };
+      } else {
         return {
-          success: false,
-          message: 'Event not found'
+                                                                                                                                                                                                      success: false,
+          message: `Failed to delete event: ${response.statusText}`,
+          error: `HTTP ${response.status}`
         };
       }
-      
-      // Filter out the event to delete
-      const updatedEvents = events.filter(e => e.id !== id);
-      
-      // Save to localStorage
-      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(updatedEvents));
-      
-      return {
-        success: true,
-        data: null,
-        message: 'Event deleted successfully'
-      };
     } catch (error) {
       return {
         success: false,
         message: 'Failed to delete event',
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : 'Network error'
       };
     }
   }
 
-  // GET /api/events/search?q=query - Search events
+  // GET /api/events/search?q=query - Search events (placeholder)
   async searchEvents(query: string): Promise<ApiResponse<Event[]>> {
     try {
-      await this.delay();
+      // For now, get all events and filter on frontend
+      const allEventsResponse = await this.getAllEvents();
       
-      const events: Event[] = JSON.parse(localStorage.getItem(this.STORAGE_KEY) || '[]');
+      if (!allEventsResponse.success || !allEventsResponse.data) {
+        return allEventsResponse;
+      }
       
-      const filteredEvents = events.filter(event =>
-        event.name.toLowerCase().includes(query.toLowerCase()) ||
-        event.type.toLowerCase().includes(query.toLowerCase()) ||
-        event.description.toLowerCase().includes(query.toLowerCase()) ||
-        event.venue.toLowerCase().includes(query.toLowerCase())
+      const filteredEvents = allEventsResponse.data.filter(event =>
+        event.name?.toLowerCase().includes(query.toLowerCase()) ||
+        event.type?.toLowerCase().includes(query.toLowerCase()) ||
+        event.description?.toLowerCase().includes(query.toLowerCase()) ||
+        event.venue?.toLowerCase().includes(query.toLowerCase())
       );
-      
+
       return {
         success: true,
         data: filteredEvents,
@@ -256,7 +282,7 @@ class EventService {
       return {
         success: false,
         message: 'Failed to search events',
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : 'Network error'
       };
     }
   }
@@ -268,40 +294,44 @@ class EventService {
     recentEvents: Event[];
   }>> {
     try {
-      await this.delay();
+      const allEventsResponse = await this.getAllEvents();
       
-      const events: Event[] = JSON.parse(localStorage.getItem(this.STORAGE_KEY) || '[]');
+      if (!allEventsResponse.success || !allEventsResponse.data) {
+        return {
+          success: false,
+          message: 'Failed to retrieve events for statistics'
+        };
+      }
       
-      // Calculate stats
+      const events = allEventsResponse.data;
+
       const totalEvents = events.length;
-      
+
       const eventsByType = events.reduce((acc, event) => {
-        acc[event.type] = (acc[event.type] || 0) + 1;
+        const type = event.type || 'Unknown';
+        acc[type] = (acc[type] || 0) + 1;
         return acc;
       }, {} as Record<string, number>);
-      
+
       const recentEvents = events
-        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .filter(event => event.createdAt)
+        .sort((a, b) => new Date(b.createdAt!).getTime() - new Date(a.createdAt!).getTime())
         .slice(0, 5);
-      
+
       return {
         success: true,
-        data: {
-          totalEvents,
-          eventsByType,
-          recentEvents
-        },
+        data: { totalEvents, eventsByType, recentEvents },
         message: 'Event statistics retrieved successfully'
       };
     } catch (error) {
       return {
         success: false,
         message: 'Failed to retrieve event statistics',
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : 'Network error'
       };
     }
   }
 }
 
-// Export singleton instance
+// Export singleton
 export const eventService = new EventService();

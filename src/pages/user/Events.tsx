@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useEvents } from '@/hooks/useEvents';
+import { getImageUrl } from '@/utils/imageUtils';
 import './Events.css';
 import EventDetail from './EventDetails';
 
@@ -64,13 +65,7 @@ const Events: React.FC = () => {
                                 <div className="event-card-header">
                                     <div className="event-logo">
                                         <img
-                                            src={
-                                                (event as { logo?: string }).logo
-                                                    ? (event as { logo?: string }).logo
-                                                    : event.eventLogo
-                                                        ? event.eventLogo
-                                                        : 'https://via.placeholder.com/60x60?text=📱'
-                                            }
+                                            src={getImageUrl(event.eventLogo)}
                                             alt={event.name}
                                             onError={(e) => {
                                                 (e.target as HTMLImageElement).src = 'https://via.placeholder.com/60x60?text=📱';
